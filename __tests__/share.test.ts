@@ -36,6 +36,14 @@ test('returns null for invalid payloads', () => {
   expect(decodeComponents('%%%not-valid%%%')).toBeNull();
 });
 
+test('decodes legacy base64 links containing Unicode', () => {
+  const components = [{ id: 'legacy', text: 'Español 日本語 🌱' }];
+  const legacy = Buffer.from(JSON.stringify(components), 'utf8').toString(
+    'base64'
+  );
+  expect(decodeComponents(legacy)).toEqual(components);
+});
+
 test('property-based round trips for randomized trees', () => {
   for (let i = 0; i < 25; i += 1) {
     const components = Array.from({ length: (i % 5) + 1 }, (_, index) => ({
