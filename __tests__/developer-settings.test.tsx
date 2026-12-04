@@ -91,6 +91,27 @@ test('disconnect ignores late output from the old terminal', () => {
   expect(session.close).toHaveBeenCalledTimes(1);
 });
 
+test('a terminal error remains visible when the session closes', () => {
+  let events!: TerminalEvents;
+  render(
+    <DeveloperSettings
+      connectTerminal={(value) => {
+        events = value;
+        return { send: jest.fn(), close: jest.fn() };
+      }}
+    />
+  );
+  fireEvent.click(screen.getByRole('button', { name: 'Connect' }));
+  act(() => {
+    events.onError();
+    events.onClose();
+  });
+  expect(screen.getByRole('alert')).toHaveTextContent(
+    'Terminal connection failed.'
+  );
+  expect(screen.getByLabelText('Command')).toBeDisabled();
+});
+
 test('reports connection errors without allowing commands', () => {
   render(
     <DeveloperSettings

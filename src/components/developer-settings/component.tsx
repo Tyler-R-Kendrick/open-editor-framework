@@ -97,7 +97,7 @@ const DeveloperSettings: React.FC<DeveloperSettingsProps> = ({
           closed = true;
           if (current()) {
             sessionRef.current = null;
-            setTerminalState('disconnected');
+            setTerminalState(failed ? 'error' : 'disconnected');
           }
         }
       });
