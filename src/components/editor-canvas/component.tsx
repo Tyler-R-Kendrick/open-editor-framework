@@ -1,25 +1,283 @@
-import React, { useRef, useEffect, useState, useCallback } from 'react';
-import { EditorTheme, CanvasState } from '../../types/editor-types';
-import ZoomOut from '@spectrum-icons/workflow/ZoomOut';
-import ZoomIn from '@spectrum-icons/workflow/ZoomIn';
+import {
+  closestCenter,
+  DndContext,
+  DragEndEvent,
+  DragOverlay,
+  DragStartEvent,
+  KeyboardSensor,
+  PointerSensor,
+  UniqueIdentifier,
+  useDraggable,
+  useDroppable,
+  useSensor,
+  useSensors
+} from '@dnd-kit/core';
+import { CSS } from '@dnd-kit/utilities';
 import Refresh from '@spectrum-icons/workflow/Refresh';
-import { BaseComponent } from '../../types/component-base';
-import { useAppDispatch, useAppSelector } from '../../store';
-import { setComponents } from '../../store';
+import ZoomIn from '@spectrum-icons/workflow/ZoomIn';
+import ZoomOut from '@spectrum-icons/workflow/ZoomOut';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { ActionCreators } from 'redux-undo';
+import { setComponents, updateComponent } from '../../store';
+import { useAppDispatch, useAppSelector } from '../../store/hooks';
+import { BaseComponent } from '../../types/component-base';
+import { EditorTheme } from '../../types/editor-types';
+
+import type { Resolution } from '../../types/editor-types';
 
 interface PinchState {
   startDistance: number;
   startZoom: number;
 }
 
-import type { Resolution } from '../../types/editor-types';
-
 interface EditorCanvasProps {
   theme: EditorTheme;
   resolution?: Resolution;
   'aria-label'?: string;
 }
+
+interface CanvasState {
+  zoom: number;
+  pan: { x: number; y: number };
+  selectedComponents: string[];
+}
+
+interface DraggableComponentProps {
+  component: BaseComponent;
+  canvasState: CanvasState;
+  isSelected: boolean;
+  onSelect: (id: string) => void;
+}
+
+const DraggableComponent: React.FC<DraggableComponentProps> = ({
+  component,
+  canvasState,
+  isSelected,
+  onSelect
+}) => {
+  const { attributes, listeners, setNodeRef, transform, isDragging } =
+    useDraggable({
+      id: component.id,
+      data: {
+        type: 'component',
+        component
+      }
+    });
+
+  const style = {
+    position: 'absolute' as const,
+    left: component.bounds.x * canvasState.zoom + canvasState.pan.x,
+    top: component.bounds.y * canvasState.zoom + canvasState.pan.y,
+    width: component.bounds.width * canvasState.zoom,
+    height: component.bounds.height * canvasState.zoom,
+    transform: CSS.Transform.toString(transform),
+    opacity: isDragging ? 0.5 : 1,
+    cursor: isDragging ? 'grabbing' : 'grab',
+    zIndex: isDragging ? 1000 : isSelected ? 999 : 1,
+    border: isSelected ? '2px solid #3b82f6' : '2px solid transparent',
+    borderRadius: '4px',
+    touchAction: 'none'
+  };
+
+  return (
+    <div
+      ref={setNodeRef}
+      style={style}
+      onMouseDown={() => onSelect(component.id)}
+      {...listeners}
+      {...attributes}
+      role="button"
+      tabIndex={0}
+      aria-label={`Draggable ${component.type} component`}
+      data-testid={`draggable-component-${component.id}`}
+    >
+      {/* Drag handle overlay - this ensures the whole component is draggable */}
+      <div
+        style={{
+          position: 'absolute',
+          top: 0,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          background: 'transparent',
+          zIndex: 1
+        }}
+        aria-hidden="true"
+      />
+    </div>
+  );
+};
+
+interface DroppableCanvasProps {
+  children: React.ReactNode;
+  containerRef: React.RefObject<HTMLDivElement | null>;
+  canvasRef: React.RefObject<HTMLCanvasElement | null>;
+  theme: EditorTheme;
+  resolution?: Resolution;
+  canvasState: CanvasState;
+  setCanvasState: React.Dispatch<React.SetStateAction<CanvasState>>;
+  _components: BaseComponent[];
+  handleMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+  handleMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void;
+  handleMouseUp: () => void;
+  handleTouchStart: (e: React.TouchEvent<HTMLCanvasElement>) => void;
+  handleTouchMove: (e: React.TouchEvent<HTMLCanvasElement>) => void;
+  handleTouchEnd: () => void;
+}
+
+const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
+  children,
+  containerRef,
+  canvasRef,
+  theme,
+  resolution,
+  canvasState,
+  setCanvasState,
+  _components,
+  handleMouseDown,
+  handleMouseMove,
+  handleMouseUp,
+  handleTouchStart,
+  handleTouchMove,
+  handleTouchEnd
+}) => {
+  const { setNodeRef } = useDroppable({
+    id: 'canvas-drop-zone',
+    data: {
+      type: 'canvas'
+    }
+  });
+
+  return (
+    <div
+      ref={(node) => {
+        setNodeRef(node);
+        if (containerRef.current !== node) {
+          containerRef.current = node;
+        }
+      }}
+      className="canvas-container"
+      style={{
+        width: resolution ? `${resolution.width}px` : '100%',
+        height: resolution ? `${resolution.height}px` : '100%',
+        margin: resolution ? '0 auto' : undefined,
+        position: 'relative',
+        overflow: 'hidden',
+        background: theme === 'dark' ? '#1e293b' : '#f8fafc'
+      }}
+      role="img"
+      aria-label="Design Canvas"
+      data-testid="canvas-container"
+    >
+      <canvas
+        ref={canvasRef}
+        onMouseDown={handleMouseDown}
+        onMouseMove={handleMouseMove}
+        onMouseUp={handleMouseUp}
+        onTouchStart={handleTouchStart}
+        onTouchMove={handleTouchMove}
+        onTouchEnd={handleTouchEnd}
+        style={{
+          display: 'block',
+          touchAction: 'pan-x pan-y pinch-zoom',
+          userSelect: 'none'
+        }}
+        aria-label="Interactive design canvas"
+        data-testid="canvas"
+      />
+
+      {children}
+
+      {/* Canvas controls overlay */}
+      <div
+        style={{
+          position: 'absolute',
+          bottom: '16px',
+          right: '16px',
+          display: 'flex',
+          gap: '8px',
+          background: theme === 'dark' ? '#374151' : 'white',
+          borderRadius: '8px',
+          padding: '8px',
+          boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
+        }}
+        data-testid="canvas-controls"
+      >
+        <button
+          onClick={() =>
+            setCanvasState((prev) => ({
+              ...prev,
+              zoom: Math.max(0.1, prev.zoom - 0.1)
+            }))
+          }
+          style={{
+            padding: '8px 12px',
+            border: 'none',
+            borderRadius: '4px',
+            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
+            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
+            cursor: 'pointer'
+          }}
+          aria-label="Zoom out"
+          data-testid="zoom-out-button"
+        >
+          <ZoomOut aria-hidden="true" size="S" />
+        </button>
+        <span
+          style={{
+            padding: '8px 12px',
+            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
+            fontSize: '14px'
+          }}
+          data-testid="zoom-level"
+        >
+          {Math.round(canvasState.zoom * 100)}%
+        </span>
+        <button
+          onClick={() =>
+            setCanvasState((prev) => ({
+              ...prev,
+              zoom: Math.min(5, prev.zoom + 0.1)
+            }))
+          }
+          style={{
+            padding: '8px 12px',
+            border: 'none',
+            borderRadius: '4px',
+            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
+            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
+            cursor: 'pointer'
+          }}
+          aria-label="Zoom in"
+          data-testid="zoom-in-button"
+        >
+          <ZoomIn aria-hidden="true" size="S" />
+        </button>
+        <button
+          onClick={() =>
+            setCanvasState((prev) => ({
+              ...prev,
+              zoom: 1,
+              pan: { x: 0, y: 0 }
+            }))
+          }
+          style={{
+            padding: '8px 12px',
+            border: 'none',
+            borderRadius: '4px',
+            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
+            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
+            cursor: 'pointer'
+          }}
+          aria-label="Reset zoom and pan"
+          data-testid="reset-view-button"
+        >
+          <Refresh aria-hidden="true" size="S" />
+        </button>
+      </div>
+    </div>
+  );
+};
 
 /**
  * HTML5 Canvas-based editor panel with touch and accessibility support
@@ -32,8 +290,7 @@ interface EditorCanvasProps {
  */
 export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   theme,
-  resolution,
-  'aria-label': ariaLabel
+  resolution
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -41,17 +298,101 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   const touchStartTimeRef = useRef(0);
   const longPressTimerRef = useRef<number | null>(null);
 
-  const [canvasState, setCanvasState] = useState<CanvasState>({
+  const [canvasState, setCanvasState] = useState({
     zoom: 1,
     pan: { x: 0, y: 0 },
-    selectedComponents: [],
-    clipboard: []
+    selectedComponents: [] as string[]
   });
 
   const dispatch = useAppDispatch();
   const components = useAppSelector((state) => state.canvas.present.components);
-  const [isDragging, setIsDragging] = useState(false);
+  const [_isDragging, setIsDragging] = useState(false);
   const [lastTouch, setLastTouch] = useState<PinchState | null>(null);
+  const [activeId, setActiveId] = useState<UniqueIdentifier | null>(null);
+
+  // Configure drag sensors with better touch support
+  const sensors = useSensors(
+    useSensor(PointerSensor, {
+      activationConstraint: {
+        distance: 8 // 8px movement required to start drag
+      }
+    }),
+    useSensor(KeyboardSensor)
+  );
+
+  const handleDragStart = (event: DragStartEvent) => {
+    setActiveId(event.active.id);
+    setIsDragging(true);
+
+    // Clear any pending long press timer
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+
+    // Select the component being dragged
+    const componentId = event.active.id as string;
+    setCanvasState((prev) => ({
+      ...prev,
+      selectedComponents: [componentId]
+    }));
+  };
+
+  const handleDragEnd = (event: DragEndEvent) => {
+    const { active, delta } = event;
+
+    setActiveId(null);
+    setIsDragging(false);
+
+    if (!delta) return;
+
+    // Calculate new position based on drag delta
+    const componentId = active.id as string;
+    const component = components.find((c) => c.id === componentId);
+
+    if (!component) return;
+
+    // Convert pixel delta to canvas coordinates
+    const deltaX = delta.x / canvasState.zoom;
+    const deltaY = delta.y / canvasState.zoom;
+
+    const newX = component.bounds.x + deltaX;
+    const newY = component.bounds.y + deltaY;
+
+    // Constrain to canvas bounds
+    let constrainedX = newX;
+    let constrainedY = newY;
+
+    if (resolution) {
+      constrainedX = Math.max(
+        0,
+        Math.min(newX, resolution.width - component.bounds.width)
+      );
+      constrainedY = Math.max(
+        0,
+        Math.min(newY, resolution.height - component.bounds.height)
+      );
+    }
+
+    // Update component position
+    const updated = new BaseComponent({
+      ...component,
+      bounds: {
+        ...component.bounds,
+        x: constrainedX,
+        y: constrainedY
+      }
+    });
+    dispatch(updateComponent(updated));
+    window.dispatchEvent(
+      new window.CustomEvent('component-move', {
+        detail: {
+          component: updated,
+          position: { x: constrainedX, y: constrainedY }
+        }
+      })
+    );
+  };
 
   const handleUndo = useCallback(() => {
     dispatch(ActionCreators.undo());
@@ -60,6 +401,15 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   const handleRedo = useCallback(() => {
     dispatch(ActionCreators.redo());
   }, [dispatch]);
+
+  // Emit selection change events
+  useEffect(() => {
+    window.dispatchEvent(
+      new window.CustomEvent('selection-change', {
+        detail: { selectedComponents: canvasState.selectedComponents }
+      })
+    );
+  }, [canvasState.selectedComponents]);
 
   const initializeCanvas = useCallback(() => {
     const canvas = canvasRef.current;
@@ -329,7 +679,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
             ? [...prev.selectedComponents, clickedComponent.id]
             : [clickedComponent.id]
         }));
-        setIsDragging(true);
       } else {
         setCanvasState((prev) => ({ ...prev, selectedComponents: [] }));
       }
@@ -339,21 +688,43 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
   const handleMouseMove = useCallback(
     (_e: React.MouseEvent<HTMLCanvasElement>) => {
-      if (!isDragging) return;
-
-      // Handle dragging logic here
-      // This would update component positions based on mouse movement
+      // Mouse move handled by DnD context
     },
-    [isDragging]
+    []
   );
 
   const handleMouseUp = useCallback(() => {
-    setIsDragging(false);
+    // Mouse up handled by DnD context
   }, []);
 
   const handleTouchStart = useCallback(
     (e: React.TouchEvent<HTMLCanvasElement>) => {
       touchStartTimeRef.current = Date.now();
+
+      if (e.touches.length === 1) {
+        const canvas = canvasRef.current;
+        if (canvas) {
+          const rect = canvas.getBoundingClientRect();
+          const x =
+            (e.touches[0].clientX - rect.left - canvasState.pan.x) /
+            canvasState.zoom;
+          const y =
+            (e.touches[0].clientY - rect.top - canvasState.pan.y) /
+            canvasState.zoom;
+
+          const clickedComponent = components.find(
+            (component) =>
+              x >= component.bounds.x &&
+              x <= component.bounds.x + component.bounds.width &&
+              y >= component.bounds.y &&
+              y <= component.bounds.y + component.bounds.height
+          );
+
+          if (!clickedComponent) {
+            setCanvasState((prev) => ({ ...prev, selectedComponents: [] }));
+          }
+        }
+      }
 
       // Handle multi-touch gestures
       if (e.touches.length === 2) {
@@ -370,21 +741,16 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
           startZoom: canvasState.zoom
         });
       }
-
-      // Long press detection
-      longPressTimerRef.current = window.setTimeout(() => {
-        // Handle long press (context menu, etc.)
-        if ('vibrate' in navigator) {
-          navigator.vibrate(50);
-        }
-      }, 500);
     },
-    [canvasState.zoom]
+    [canvasState.zoom, canvasState.pan, components]
   );
 
   const handleTouchMove = useCallback(
     (e: React.TouchEvent<HTMLCanvasElement>) => {
-      e.preventDefault();
+      // Only prevent default for multi-touch gestures
+      if (e.touches.length > 1) {
+        e.preventDefault();
+      }
 
       if (
         e.touches.length === 2 &&
@@ -407,12 +773,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
         );
 
         setCanvasState((prev) => ({ ...prev, zoom: newZoom }));
-      } else if (e.touches.length === 1) {
-        // Handle single-touch pan
-        const canvas = canvasRef.current;
-        if (!canvas) return;
-
-        canvas.getBoundingClientRect();
       }
     },
     [lastTouch]
@@ -454,119 +814,63 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   }, [handleKeyDown, handleUndo, handleRedo]);
 
   return (
-    <div
-      ref={containerRef}
-      className="canvas-container"
-      style={{
-        width: resolution ? `${resolution.width}px` : '100%',
-        height: resolution ? `${resolution.height}px` : '100%',
-        margin: resolution ? '0 auto' : undefined,
-        position: 'relative',
-        overflow: 'hidden',
-        background: theme === 'dark' ? '#1e293b' : '#f8fafc',
-        cursor: isDragging ? 'grabbing' : 'grab'
-      }}
-      role="img"
-      aria-label={ariaLabel || 'Design Canvas'}
+    <DndContext
+      sensors={sensors}
+      collisionDetection={closestCenter}
+      onDragStart={handleDragStart}
+      onDragEnd={handleDragEnd}
     >
-      <canvas
-        ref={canvasRef}
-        onMouseDown={handleMouseDown}
-        onMouseMove={handleMouseMove}
-        onMouseUp={handleMouseUp}
-        onTouchStart={handleTouchStart}
-        onTouchMove={handleTouchMove}
-        onTouchEnd={handleTouchEnd}
-        style={{
-          display: 'block',
-          touchAction: 'none',
-          userSelect: 'none'
-        }}
-        aria-label="Interactive design canvas"
-      />
-
-      {/* Canvas controls overlay */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: '16px',
-          right: '16px',
-          display: 'flex',
-          gap: '8px',
-          background: theme === 'dark' ? '#374151' : 'white',
-          borderRadius: '8px',
-          padding: '8px',
-          boxShadow: '0 2px 8px rgba(0,0,0,0.1)'
-        }}
+      <DroppableCanvas
+        containerRef={containerRef}
+        canvasRef={canvasRef}
+        theme={theme}
+        resolution={resolution}
+        canvasState={canvasState}
+        setCanvasState={setCanvasState}
+        _components={components}
+        handleMouseDown={handleMouseDown}
+        handleMouseMove={handleMouseMove}
+        handleMouseUp={handleMouseUp}
+        handleTouchStart={handleTouchStart}
+        handleTouchMove={handleTouchMove}
+        handleTouchEnd={handleTouchEnd}
       >
-        <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: Math.max(0.1, prev.zoom - 0.1)
-            }))
-          }
-          style={{
-            padding: '8px 12px',
-            border: 'none',
-            borderRadius: '4px',
-            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
-            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
-            cursor: 'pointer'
-          }}
-          aria-label="Zoom out"
-        >
-          <ZoomOut aria-hidden="true" size="S" />
-        </button>
-        <span
-          style={{
-            padding: '8px 12px',
-            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
-            fontSize: '14px'
-          }}
-        >
-          {Math.round(canvasState.zoom * 100)}%
-        </span>
-        <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: Math.min(5, prev.zoom + 0.1)
-            }))
-          }
-          style={{
-            padding: '8px 12px',
-            border: 'none',
-            borderRadius: '4px',
-            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
-            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
-            cursor: 'pointer'
-          }}
-          aria-label="Zoom in"
-        >
-          <ZoomIn aria-hidden="true" size="S" />
-        </button>
-        <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: 1,
-              pan: { x: 0, y: 0 }
-            }))
-          }
-          style={{
-            padding: '8px 12px',
-            border: 'none',
-            borderRadius: '4px',
-            background: theme === 'dark' ? '#4b5563' : '#f3f4f6',
-            color: theme === 'dark' ? '#f8fafc' : '#1e293b',
-            cursor: 'pointer'
-          }}
-          aria-label="Reset zoom and pan"
-        >
-          <Refresh aria-hidden="true" size="S" />
-        </button>
-      </div>
-    </div>
+        {components.map((component) => (
+          <DraggableComponent
+            key={component.id}
+            component={component}
+            canvasState={canvasState}
+            isSelected={canvasState.selectedComponents.includes(component.id)}
+            onSelect={(id) =>
+              setCanvasState((prev) => ({
+                ...prev,
+                selectedComponents: [id]
+              }))
+            }
+          />
+        ))}
+      </DroppableCanvas>
+
+      <DragOverlay>
+        {activeId ? (
+          <div
+            style={{
+              width: '100px',
+              height: '60px',
+              backgroundColor: '#3b82f6',
+              opacity: 0.8,
+              borderRadius: '4px',
+              display: 'flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              color: 'white',
+              fontSize: '12px'
+            }}
+          >
+            Dragging...
+          </div>
+        ) : null}
+      </DragOverlay>
+    </DndContext>
   );
 };
