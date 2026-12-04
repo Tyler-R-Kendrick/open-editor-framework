@@ -5,10 +5,7 @@ An HTML5 Canvas-based editor panel for rendering and manipulating components.
 ## Features
 
 - **Canvas Rendering**: High-performance component rendering using HTML5 Canvas
-- **Touch Support**: Full mobile and tablet interaction support including:
-  - Single touch: tap to select, pan to move
-  - Multi-touch: pinch to zoom
-  - Long press: context menu
+- **Touch Support**: Drag components with touch and pinch to zoom
 - **Keyboard Accessible**: Full keyboard navigation and shortcuts
 - **Component Manipulation**: Select, move, resize, delete components
 - **Zoom & Pan**: Smooth zooming and panning for detailed work
@@ -50,17 +47,13 @@ import { EditorCanvas } from './editor-canvas/component.js';
 
 ## Touch Gestures
 
-- **Tap**: Select component
-- **Long Press**: Context menu
-- **Drag**: Move component using React Aria DnD
+- **Drag**: Move a component using its transparent draggable handle
 - **Pinch**: Zoom canvas
-- **Two-finger pan**: Pan canvas
 
-Drag interactions use the `useDrag` hook from **React Aria**, which provides
-mobile-friendly drag and drop with accessible behavior consistent with the
-Spectrum design system. A transparent draggable overlay is rendered for each
-component and captures both mouse and touch gestures. Dragging is blocked when
-multiple components overlap so only the top-most element can be moved.
+Drag interactions use `@dnd-kit` pointer, touch, and keyboard sensors. A
+transparent, keyboard-focusable draggable handle is rendered for each
+component. The mobile touch end-to-end test exercises a touch gesture in
+Chromium and verifies that the component moves in both axes.
 
 ## Structure
 
