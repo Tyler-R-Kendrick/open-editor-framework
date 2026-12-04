@@ -86,9 +86,11 @@ The component maintains internal state for:
 
 - **Zoom Level**: 0.1x to 5x zoom
 - **Pan Position**: X/Y offset for canvas viewport
-- **Selected Components**: Array of selected component IDs
 - **Clipboard**: Copied components for paste operations
-- **History**: Undo/redo stack for operations
+
+Selected component IDs live in the shared Redux canvas state so the control
+panel can use the same selection. Selection-only changes do not add entries to
+the undo/redo history. The canvas continues to emit `selection-change` events.
 
 ## Rendering Pipeline
 

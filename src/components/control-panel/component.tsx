@@ -4,7 +4,15 @@ import {
   BaseComponent,
   ComponentPropertyValue
 } from '../../types/component-base';
-import { useAppDispatch, useAppSelector, updateComponent } from '../../store';
+import {
+  removeComponent,
+  setSelectedComponents,
+  useAppDispatch,
+  useAppSelector,
+  updateComponent
+} from '../../store';
+import type { RootState } from '../../store';
+import { useStore } from 'react-redux';
 import {
   PropertyField,
   ControlPanelConfig,
@@ -46,15 +54,18 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   config = {}
 }) => {
   const dispatch = useAppDispatch();
+  const reduxStore = useStore<RootState>();
   const formatValidationMessage = useMessageFormatter(
     propertyValidationMessages
   );
   const components = useAppSelector((state) => state.canvas.present.components);
+  const selectedComponents = useAppSelector(
+    (state) => state.canvas.present.selectedComponents
+  );
   const propertyFlag = useFeatureFlag(ExperimentFlags.PROPERTY_LIVE_PREVIEW);
   const editMode = resolvePropertyEditMode(propertyFlag);
-  const [selectedComponentId, setSelectedComponentId] = useState<string | null>(
-    null
-  );
+  const selectedComponentId =
+    selectedComponents.length === 1 ? selectedComponents[0] : null;
   const [selectedComponentName, setSelectedComponentName] =
     useState<string>('');
   const [properties, setProperties] = useState<PropertyField[]>([]);
@@ -113,15 +124,28 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   };
 
   useEffect(() => {
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const handleSelection = (e: any) => {
-      const id = e.detail.selectedComponents[0] ?? null;
-      setSelectedComponentId(id);
+    const handleSelection = (event: InstanceType<typeof globalThis.Event>) => {
+      const detail: unknown = (
+        event as InstanceType<typeof globalThis.CustomEvent>
+      ).detail;
+      const ids =
+        detail && typeof detail === 'object' && 'selectedComponents' in detail
+          ? detail.selectedComponents
+          : undefined;
+      if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string'))
+        return;
+      const current = reduxStore.getState().canvas.present.selectedComponents;
+      if (
+        ids.length !== current.length ||
+        ids.some((id, index) => id !== current[index])
+      ) {
+        dispatch(setSelectedComponents(ids));
+      }
     };
-    window.addEventListener('selection-change', handleSelection as any);
+    window.addEventListener('selection-change', handleSelection);
     return () =>
-      window.removeEventListener('selection-change', handleSelection as any);
-  }, []);
+      window.removeEventListener('selection-change', handleSelection);
+  }, [dispatch, reduxStore]);
 
   useEffect(() => {
     if (selectedComponentId) {
@@ -415,7 +439,10 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
               Reset
             </button>
             <button
-              onClick={() => console.log('Delete component')}
+              onClick={() => {
+                if (selectedComponentId)
+                  dispatch(removeComponent(selectedComponentId));
+              }}
               style={{
                 flex: 1,
                 padding: '8px 16px',
