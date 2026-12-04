@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
-import { useMediaQuery } from '../../utils/useMediaQuery';
+import { useMedia } from 'react-use';
 import { EditorTheme } from '../../types/editor-types';
 import type { Resolution } from '../../types/editor-types';
 import { EditorToolbar } from '../toolbar/component';
@@ -16,6 +16,8 @@ import { I18nProvider } from '@react-aria/i18n';
 import { decodeComponents } from '../../utils/share';
 import type { BaseComponent } from '../../types/component-base';
 import { useSearchParams } from 'react-router-dom';
+import { AnalyticsEvents, track } from '../../analytics';
+import { validateComponentTree } from '../../utils/outputQuality';
 
 /**
  * Main editor application using a simple flex layout
@@ -27,7 +29,7 @@ export const EditorApp: React.FC = () => {
   const [resolution, setResolution] = useState<Resolution | undefined>(
     undefined
   );
-  const isMobile = useMediaQuery('(max-width: 768px)');
+  const isMobile = useMedia('(max-width: 768px)');
   const [mobileTab, setMobileTab] = useState<'palette' | 'canvas' | 'control'>(
     'canvas'
   );
@@ -60,7 +62,18 @@ export const EditorApp: React.FC = () => {
     const state = searchParams.get('state');
     if (state) {
       const components = decodeComponents(state);
-      if (Array.isArray(components)) {
+      const decoded = Array.isArray(components);
+      const structural = decoded
+        ? validateComponentTree(components)
+        : { valid: false, issues: [], componentCount: 0 };
+      track(AnalyticsEvents.SHARE_LINK_OPENED, {
+        payload_size: state.length,
+        valid: decoded,
+        structural_valid: decoded && structural.valid,
+        structural_issue_count: structural.issues.length,
+        component_count: decoded ? components.length : 0
+      });
+      if (decoded && structural.valid) {
         store.dispatch(setComponents(components as BaseComponent[]));
       }
     }
