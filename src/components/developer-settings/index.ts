@@ -1,2 +1,6 @@
 export { default } from './component';
-export type { DeveloperSettingsProps } from './component';
+export type {
+  DeveloperSettingsProps,
+  TerminalEvents,
+  TerminalSession
+} from './component';
