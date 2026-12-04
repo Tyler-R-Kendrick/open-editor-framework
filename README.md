@@ -14,7 +14,6 @@ A generic HTML5-based React editor built as a PWA (Progressive Web App) with com
 - **Component Palette** - Drag-and-drop component library with search and categorization
 - **Property Panel** - Dynamic property editing with type-specific controls
 - **PWA Support** - Installable app with offline capabilities and service worker
-- **Undo/Redo History** - Centralized Redux store with history management
 - **Responsive Design** - Mobile-first design that adapts to desktop and tablet
 
 ### Accessibility & Inclusion
@@ -75,6 +74,8 @@ The editor is designed mobile-first with comprehensive touch gesture support:
 - **Pinch to Zoom** - Natural zoom controls on touch devices
 - **Haptic Feedback** - Tactile feedback on supported devices
 - **Large Touch Targets** - All interactive elements meet 44px minimum size
+- **Bottom Navigation** - Palette, canvas and properties are accessible via a
+  persistent bottom tab bar on small screens
 
 ## ♿ Accessibility Features
 
@@ -267,6 +268,18 @@ The built application can be deployed to any static hosting service:
 npm run build
 # Deploy the dist/ directory
 ```
+
+### Cloudflare Workers
+
+You can deploy the app using [Cloudflare Workers](https://developers.cloudflare.com/workers/).
+Install the Wrangler CLI and run:
+
+```bash
+npm run build
+npm run deploy:cloudflare
+```
+
+A GitHub Actions workflow runs this command automatically whenever changes are merged into `main`.
 
 ### PWA Features
 

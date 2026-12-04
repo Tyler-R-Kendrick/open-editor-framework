@@ -1,18 +1,15 @@
 import { AnyAction } from 'redux';
-import undoable from 'redux-undo';
+import undoable, { excludeAction } from 'redux-undo';
 import type { BaseComponent } from '../types/component-base';
-import type { Point } from '../types/editor-types';
 
 export interface CanvasState {
   components: BaseComponent[];
-  zoom: number;
-  pan: Point;
+  selectedComponents: string[];
 }
 
 const initialState: CanvasState = {
   components: [],
-  zoom: 1,
-  pan: { x: 0, y: 0 }
+  selectedComponents: []
 };
 
 export const setComponents = (components: BaseComponent[]) => ({
@@ -35,14 +32,23 @@ export const updateComponent = (component: BaseComponent) => ({
   payload: component
 });
 
-export const setZoom = (zoom: number) => ({
-  type: 'canvas/setZoom' as const,
-  payload: zoom
+export const setSelectedComponents = (componentIds: string[]) => ({
+  type: 'canvas/setSelected' as const,
+  payload: componentIds
 });
 
-export const setPan = (pan: Point) => ({
-  type: 'canvas/setPan' as const,
-  payload: pan
+export const addSelectedComponent = (componentId: string) => ({
+  type: 'canvas/addSelected' as const,
+  payload: componentId
+});
+
+export const removeSelectedComponent = (componentId: string) => ({
+  type: 'canvas/removeSelected' as const,
+  payload: componentId
+});
+
+export const clearSelection = () => ({
+  type: 'canvas/clearSelection' as const
 });
 
 export type CanvasActions =
@@ -50,8 +56,10 @@ export type CanvasActions =
   | ReturnType<typeof addComponent>
   | ReturnType<typeof removeComponent>
   | ReturnType<typeof updateComponent>
-  | ReturnType<typeof setZoom>
-  | ReturnType<typeof setPan>;
+  | ReturnType<typeof setSelectedComponents>
+  | ReturnType<typeof addSelectedComponent>
+  | ReturnType<typeof removeSelectedComponent>
+  | ReturnType<typeof clearSelection>;
 
 const reducer = (
   state: CanvasState = initialState,
@@ -59,13 +67,22 @@ const reducer = (
 ): CanvasState => {
   switch (action.type) {
     case 'canvas/set':
-      return { ...state, components: action.payload };
+      return {
+        ...state,
+        components: action.payload,
+        selectedComponents: state.selectedComponents.filter((id) =>
+          action.payload.some((component) => component.id === id)
+        )
+      };
     case 'canvas/add':
       return { ...state, components: [...state.components, action.payload] };
     case 'canvas/remove':
       return {
         ...state,
-        components: state.components.filter((c) => c.id !== action.payload)
+        components: state.components.filter((c) => c.id !== action.payload),
+        selectedComponents: state.selectedComponents.filter(
+          (id) => id !== action.payload
+        )
       };
     case 'canvas/update':
       return {
@@ -74,15 +91,44 @@ const reducer = (
           c.id === action.payload.id ? action.payload : c
         )
       };
-    case 'canvas/setZoom':
-      return { ...state, zoom: action.payload };
-    case 'canvas/setPan':
-      return { ...state, pan: action.payload };
+    case 'canvas/setSelected':
+      return {
+        ...state,
+        selectedComponents: [...new Set(action.payload)].filter((id) =>
+          state.components.some((component) => component.id === id)
+        )
+      };
+    case 'canvas/addSelected':
+      return {
+        ...state,
+        selectedComponents:
+          state.selectedComponents.includes(action.payload) ||
+          !state.components.some((component) => component.id === action.payload)
+            ? state.selectedComponents
+            : [...state.selectedComponents, action.payload]
+      };
+    case 'canvas/removeSelected':
+      return {
+        ...state,
+        selectedComponents: state.selectedComponents.filter(
+          (id) => id !== action.payload
+        )
+      };
+    case 'canvas/clearSelection':
+      return { ...state, selectedComponents: [] };
     default:
       return state;
   }
 };
 
 export const canvasReducer = undoable<CanvasState, AnyAction>(
-  reducer as (state: CanvasState | undefined, action: AnyAction) => CanvasState
+  reducer as (state: CanvasState | undefined, action: AnyAction) => CanvasState,
+  {
+    filter: excludeAction([
+      'canvas/setSelected',
+      'canvas/addSelected',
+      'canvas/removeSelected',
+      'canvas/clearSelection'
+    ])
+  }
 );

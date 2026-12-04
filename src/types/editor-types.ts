@@ -15,6 +15,8 @@ export interface Size {
   height: number;
 }
 
+export type Resolution = Size;
+
 export interface Bounds extends Point, Size {}
 
 export interface EditorComponent {
@@ -64,6 +66,8 @@ export interface TouchGesture {
 }
 
 export interface CanvasState {
+  zoom: number;
+  pan: Point;
   selectedComponents: string[];
   clipboard: BaseComponent[];
 }
