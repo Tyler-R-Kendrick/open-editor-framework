@@ -50,6 +50,11 @@ import { EditorCanvas } from './editor-canvas/component.js';
 
 - **Drag**: Move a component using its transparent draggable handle
 - **Pinch**: Zoom canvas
+- **Drag empty canvas**: Pan the view without changing document history
+
+Zoom and pan live in the Redux viewport state, separate from undoable component edits.
+On the canvas, touch gestures control the editor rather than browser scrolling or
+browser pinch zoom; the zoom buttons provide an alternative way to adjust the view.
 
 Drag interactions use `@dnd-kit` pointer, touch, and keyboard sensors. A
 transparent, keyboard-focusable draggable handle is rendered for each

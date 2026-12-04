@@ -23,7 +23,7 @@ describe('EditorCanvas Mobile Dragging', () => {
 
     const canvas = screen.getByLabelText('Interactive design canvas');
     expect(canvas).toBeInTheDocument();
-    expect(canvas.style.touchAction).toBe('pan-x pan-y pinch-zoom');
+    expect(canvas.style.touchAction).toBe('none');
   });
 
   test('should select component on mobile touch', () => {
