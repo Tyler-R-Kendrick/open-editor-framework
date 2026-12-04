@@ -1,7 +1,8 @@
 import {
   SNAP_GRID_SIZE,
   computeAlignmentGuides,
-  snapBounds
+  snapBounds,
+  snapBoundsWithUsage
 } from '../src/utils/snap';
 import type { Bounds } from '../src/types/editor-types';
 
@@ -20,6 +21,20 @@ describe('snap utilities', () => {
 
   it('does not change position in control mode', () => {
     expect(snapBounds(moving, [], { mode: 'control' })).toEqual(moving);
+  });
+
+  it('reports a snap only when snapping changes the already-clamped position', () => {
+    const clamped: Bounds = { x: 0, y: 0, width: 20, height: 20 };
+    expect(
+      snapBoundsWithUsage(clamped, [], { mode: 'guides-snap' }).snapUsed
+    ).toBe(false);
+    expect(
+      snapBoundsWithUsage({ ...clamped, x: 3 }, [], { mode: 'guides-snap' })
+        .snapUsed
+    ).toBe(true);
+    expect(
+      snapBoundsWithUsage({ ...clamped, x: 3 }, [], { mode: 'guides' }).snapUsed
+    ).toBe(false);
   });
 
   it('snaps to sibling edges when within threshold', () => {

@@ -14,6 +14,18 @@ export interface SnapOptions {
   gridSize?: number;
 }
 
+export function snapBoundsWithUsage(
+  moving: Bounds,
+  siblings: Bounds[],
+  options: SnapOptions = {}
+): { bounds: Bounds; snapUsed: boolean } {
+  const bounds = snapBounds(moving, siblings, options);
+  return {
+    bounds,
+    snapUsed: bounds.x !== moving.x || bounds.y !== moving.y
+  };
+}
+
 function snapToGrid(value: number, gridSize: number): number {
   return Math.round(value / gridSize) * gridSize;
 }

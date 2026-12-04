@@ -1,4 +1,4 @@
-import React, { useState, useMemo, useEffect } from 'react';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { EditorTheme } from '../../types/editor-types';
 import {
   BaseComponent,
@@ -21,6 +21,8 @@ import {
 } from '../../analytics';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import { validatePropertyValue } from '../../utils/propertyValidation';
+import { useMessageFormatter } from '@react-aria/i18n';
+import propertyValidationMessages from '../../i18n/propertyValidationMessages';
 
 interface ControlPanelProps {
   theme: EditorTheme;
@@ -44,6 +46,9 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   config = {}
 }) => {
   const dispatch = useAppDispatch();
+  const formatValidationMessage = useMessageFormatter(
+    propertyValidationMessages
+  );
   const components = useAppSelector((state) => state.canvas.present.components);
   const propertyFlag = useFeatureFlag(ExperimentFlags.PROPERTY_LIVE_PREVIEW);
   const editMode = resolvePropertyEditMode(propertyFlag);
@@ -54,6 +59,11 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     useState<string>('');
   const [properties, setProperties] = useState<PropertyField[]>([]);
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const dirtyFields = useRef(new Set<string>());
+
+  useEffect(() => {
+    dirtyFields.current.clear();
+  }, [selectedComponentId]);
 
   // Merge provided config with defaults
   const fieldRenderers: FieldRendererMap = useMemo(() => {
@@ -126,7 +136,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   const commitProperty = (
     key: string,
     value: ComponentPropertyValue,
-    options: { validate: boolean }
+    options: { validate: boolean; update: boolean; emit: boolean }
   ) => {
     if (!selectedComponentId) return;
     const component = components.find((c) => c.id === selectedComponentId);
@@ -149,7 +159,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       if (!result.valid) {
         setFieldErrors((prev) => ({
           ...prev,
-          [key]: result.error ?? 'Invalid value'
+          [key]: formatValidationMessage(result.error ?? 'invalid')
         }));
         return;
       }
@@ -161,35 +171,49 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       nextValue = result.value as ComponentPropertyValue;
     }
 
-    const updated = new BaseComponent({
-      ...component,
-      properties: { ...component.properties, [key]: nextValue }
-    });
-    dispatch(updateComponent(updated));
-    track(AnalyticsEvents.COMPONENT_PROPERTY_CHANGED, {
-      component_id: selectedComponentId,
-      property_key: key,
-      panel: 'control-panel',
-      edit_mode: editMode
-    });
+    if (options.update) {
+      const updated = new BaseComponent({
+        ...component,
+        properties: { ...component.properties, [key]: nextValue }
+      });
+      dispatch(updateComponent(updated));
+    }
+    if (options.emit) {
+      track(AnalyticsEvents.COMPONENT_PROPERTY_CHANGED, {
+        component_id: selectedComponentId,
+        property_key: key,
+        panel: 'control-panel',
+        edit_mode: editMode
+      });
+    }
   };
 
   const handlePropertyChange = (key: string, value: ComponentPropertyValue) => {
+    dirtyFields.current.add(key);
     setProperties((prev) =>
       prev.map((prop) => (prop.key === key ? { ...prop, value } : prop))
     );
     if (editMode === 'blur') {
       return;
     }
-    commitProperty(key, value, { validate: editMode === 'live-validated' });
+    commitProperty(key, value, {
+      validate: editMode === 'live-validated',
+      update: true,
+      emit: false
+    });
   };
 
   const handlePropertyCommit = (key: string, value: ComponentPropertyValue) => {
     setProperties((prev) =>
       prev.map((prop) => (prop.key === key ? { ...prop, value } : prop))
     );
-    if (editMode !== 'blur') return;
-    commitProperty(key, value, { validate: false });
+    if (!dirtyFields.current.has(key)) return;
+    commitProperty(key, value, {
+      validate: editMode === 'live-validated',
+      update: editMode === 'blur',
+      emit: true
+    });
+    dirtyFields.current.delete(key);
   };
 
   const renderPropertyField = (property: PropertyField) => {

@@ -260,6 +260,9 @@ export const RangeFieldRenderer: FieldRenderer = ({
             parseInt((e.target as HTMLInputElement).value, 10)
           )
         }
+        onKeyUp={(e) =>
+          onCommit?.(property.key, parseInt(e.currentTarget.value, 10))
+        }
         style={{
           width: '100%',
           height: '6px',

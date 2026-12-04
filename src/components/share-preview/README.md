@@ -28,3 +28,5 @@ import { ShareOutputPreview } from '../share-preview';
 - Callers must supply a meaningful `aria-label` and localized `emptyLabel`
 - Preview is informational; share confirm/cancel remain keyboard-reachable
   buttons in the toolbar dialog
+- Opening the dialog moves focus inside it; Tab stays within the dialog,
+  Escape closes it, and closing restores focus to the previously focused control.

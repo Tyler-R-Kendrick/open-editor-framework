@@ -40,7 +40,7 @@ import { BaseComponent } from '../../types/component-base';
 import { EditorTheme } from '../../types/editor-types';
 import {
   computeAlignmentGuides,
-  snapBounds,
+  snapBoundsWithUsage,
   type AlignmentGuide
 } from '../../utils/snap';
 
@@ -416,7 +416,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
       const siblings = components
         .filter((c) => c.id !== component.id)
         .map((c) => c.bounds);
-      return snapBounds(next, siblings, { mode: alignmentMode });
+      return snapBoundsWithUsage(next, siblings, { mode: alignmentMode });
     },
     [alignmentMode, canvasState.zoom, components, resolution]
   );
@@ -428,7 +428,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
     }
     const component = components.find((c) => c.id === event.active.id);
     if (!component) return;
-    const next = resolveDragBounds(component, event.delta);
+    const { bounds: next } = resolveDragBounds(component, event.delta);
     const siblings = components
       .filter((c) => c.id !== component.id)
       .map((c) => c.bounds);
@@ -450,10 +450,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
     const component = components.find((c) => c.id === componentId);
     if (!component) return;
 
-    const snapped = resolveDragBounds(component, delta);
-    const snapUsed =
-      snapped.x !== component.bounds.x + delta.x / canvasState.zoom ||
-      snapped.y !== component.bounds.y + delta.y / canvasState.zoom;
+    const { bounds: snapped, snapUsed } = resolveDragBounds(component, delta);
 
     const updated = new BaseComponent({
       ...component,

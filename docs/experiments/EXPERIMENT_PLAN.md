@@ -58,7 +58,8 @@ a hard dependency.
    - `editor_error` via PostHog error tracking for thrown exceptions
 3. **Derived quality metrics** (computed as PostHog insights):
    - _Correction rate_: `undo_performed` + repeat `component_moved` on the
-     same component within 10 s, divided by `component_added`.
+     same component within 10 s, divided by `component_added`. Count undo and
+     repeat-move events independently, without deduplicating them.
    - _Mobile drag success_: `component_moved` with `pointer_type=touch` that
      is not followed by an undo.
    - _Output validity_: share payloads that fail to deserialize on open.
@@ -99,7 +100,7 @@ Each experiment gets its own write-up in `docs/experiments/` using
 
 ### E3 — Curated default component templates
 
-- **Hypothesis:** richer curated defaults in `samples/default-component-templates.json`
+- **Hypothesis:** richer curated defaults in `/assets/curated-component-templates.json`
   (real content, sensible sizes) instead of minimal placeholders shorten time
   to first meaningful output and reduce property edits per component by ≥ 20%.
 - **Variants:** control (current templates) / curated set.
@@ -153,34 +154,6 @@ These do not need traffic and can start immediately:
 - Document every experiment — including negative and inconclusive results —
   in this folder using `TEMPLATE.md`.
 
-## 8. Implementation status (2026-07-14)
-
-Shipped in this branch:
-
-| Area                                                                                          | Status                |
-| --------------------------------------------------------------------------------------------- | --------------------- |
-| Phase 0 analytics (`posthog-js`, gated via env)                                               | Done                  |
-| Custom events + feature-flag plumbing                                                         | Done                  |
-| E1–E5 variant code behind inactive flags                                                      | Done                  |
-| E5 canvas share output preview + structural validity                                          | Done                  |
-| Offline tests (share round-trip, property fuzz, structural, visual corpus, regression)        | Done                  |
-| Experiment write-ups `E1`–`E5`                                                                | Done                  |
-| Agent instructions (`AGENTS.md`) for experiment checks (stateless, regression, flags)         | Done                  |
-| PostHog flags + [baseline dashboard](https://us.posthog.com/project/476084/dashboard/1843634) | Done (flags inactive) |
-| PostHog experiment drafts E1–E5                                                               | Done (draft, inactive)|
-
-Draft experiments (do not launch until baseline ≥ 1 week; one at a time):
-
-- [E1](https://us.posthog.com/project/476084/experiments/383559)
-- [E2](https://us.posthog.com/project/476084/experiments/383556)
-- [E3](https://us.posthog.com/project/476084/experiments/383557)
-- [E4](https://us.posthog.com/project/476084/experiments/383560)
-- [E5](https://us.posthog.com/project/476084/experiments/383558)
-
-Next step: deploy with `VITE_PUBLIC_POSTHOG_*` set, collect ≥ 1 week of
-baseline data, attach primary metrics once events are ingested, then activate
-**one** experiment at a time.
-
 ## 7. Reference reading
 
 Baseline literature for the methodology used above:
@@ -195,3 +168,31 @@ Baseline literature for the methodology used above:
 - W3C, _WCAG 2.1_ — the accessibility bar all variants must continue to meet;
   no experiment may ship a variant that regresses keyboard or screen-reader
   flows.
+
+## 8. Implementation status (2026-07-14)
+
+Shipped in this branch:
+
+| Area                                                                                          | Status                 |
+| --------------------------------------------------------------------------------------------- | ---------------------- |
+| Phase 0 analytics (`posthog-js`, gated via env)                                               | Done                   |
+| Custom events + feature-flag plumbing                                                         | Done                   |
+| E1–E5 variant code behind inactive flags                                                      | Done                   |
+| E5 canvas share output preview + structural validity                                          | Done                   |
+| Offline tests (share round-trip, property fuzz, structural, visual corpus, regression)        | Done                   |
+| Experiment write-ups `E1`–`E5`                                                                | Done                   |
+| Agent instructions (`AGENTS.md`) for experiment checks (stateless, regression, flags)         | Done                   |
+| PostHog flags + [baseline dashboard](https://us.posthog.com/project/476084/dashboard/1843634) | Done (flags inactive)  |
+| PostHog experiment drafts E1–E5                                                               | Done (draft, inactive) |
+
+Draft experiments (do not launch until baseline ≥ 1 week; one at a time):
+
+- [E1](https://us.posthog.com/project/476084/experiments/383559)
+- [E2](https://us.posthog.com/project/476084/experiments/383556)
+- [E3](https://us.posthog.com/project/476084/experiments/383557)
+- [E4](https://us.posthog.com/project/476084/experiments/383560)
+- [E5](https://us.posthog.com/project/476084/experiments/383558)
+
+Next step: deploy with `VITE_PUBLIC_POSTHOG_*` set, collect ≥ 1 week of
+baseline data, attach primary metrics once events are ingested, then activate
+**one** experiment at a time.

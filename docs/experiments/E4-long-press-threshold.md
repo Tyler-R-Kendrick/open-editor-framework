@@ -13,11 +13,11 @@ success ≥ 15% versus the 300 ms control.
 
 ## Variants
 
-| Variant | Description    | Split |
-| ------- | -------------- | ----- |
+| Variant | Description     | Split |
+| ------- | --------------- | ----- |
 | control | 300 ms baseline | 34%   |
-| 150     | 150 ms         | 33%   |
-| 450     | 450 ms         | 33%   |
+| 150     | 150 ms          | 33%   |
+| 450     | 450 ms          | 33%   |
 
 ## Metrics
 

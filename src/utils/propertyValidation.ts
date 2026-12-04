@@ -10,7 +10,7 @@ export interface ValidationOptions {
 export interface ValidationResult {
   valid: boolean;
   value?: ComponentPropertyValue;
-  error?: string;
+  error?: 'required' | 'number' | 'color';
 }
 
 const HEX_COLOR = /^#([0-9a-fA-F]{3}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})$/;
@@ -36,10 +36,10 @@ export function validatePropertyValue(
 
   if (options.required) {
     if (value === null || value === undefined) {
-      return { valid: false, error: `${key} is required` };
+      return { valid: false, error: 'required' };
     }
     if (typeof value === 'string' && value.trim() === '') {
-      return { valid: false, error: `${key} is required` };
+      return { valid: false, error: 'required' };
     }
   }
 
@@ -55,7 +55,7 @@ export function validatePropertyValue(
     const numeric =
       typeof value === 'number' ? value : Number.parseFloat(String(value));
     if (!Number.isFinite(numeric)) {
-      return { valid: false, error: `${key} must be a number` };
+      return { valid: false, error: 'number' };
     }
     let next = numeric;
     if (typeof options.min === 'number') next = Math.max(options.min, next);
@@ -66,7 +66,7 @@ export function validatePropertyValue(
   if (type === 'color') {
     const color = String(value ?? '');
     if (!HEX_COLOR.test(color)) {
-      return { valid: false, error: `${key} must be a hex color` };
+      return { valid: false, error: 'color' };
     }
     return { valid: true, value: color };
   }

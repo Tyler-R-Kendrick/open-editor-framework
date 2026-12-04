@@ -1,7 +1,31 @@
-import { validateComponentTree, meanAlignmentError } from '../src/utils/outputQuality';
+import {
+  validateComponentTree,
+  meanAlignmentError
+} from '../src/utils/outputQuality';
 import { BaseComponent } from '../src/types/component-base';
 
 describe('output quality structural checks', () => {
+  it('checks nested components for duplicate IDs, invalid bounds, and missing parents', () => {
+    const bounds = { x: 0, y: 0, width: 10, height: 10 };
+    const report = validateComponentTree([
+      {
+        id: 'parent',
+        bounds,
+        children: [
+          { id: 'parent', bounds },
+          { id: 'child', parent: 'missing', bounds: { ...bounds, width: 0 } }
+        ]
+      }
+    ]);
+    expect(report.componentCount).toBe(3);
+    expect(report.issues.map((issue) => issue.code)).toEqual(
+      expect.arrayContaining([
+        'duplicate_id',
+        'degenerate_bounds',
+        'orphan_parent'
+      ])
+    );
+  });
   it('accepts a valid tree', () => {
     const report = validateComponentTree([
       {

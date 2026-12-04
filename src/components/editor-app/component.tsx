@@ -73,7 +73,7 @@ export const EditorApp: React.FC = () => {
         structural_issue_count: structural.issues.length,
         component_count: decoded ? components.length : 0
       });
-      if (decoded) {
+      if (decoded && structural.valid) {
         store.dispatch(setComponents(components as BaseComponent[]));
       }
     }

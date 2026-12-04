@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { EditorTheme, Resolution } from '../../types/editor-types';
 import { Flex, ButtonGroup, Button } from '@adobe/react-spectrum';
 import Add from '@spectrum-icons/workflow/Add';
@@ -53,6 +53,7 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
   const sharePreviewFlag = useFeatureFlag(ExperimentFlags.SHARE_PREVIEW);
   const sharePreviewEnabled = resolveSharePreviewEnabled(sharePreviewFlag);
   const [sharePreviewUrl, setSharePreviewUrl] = useState<string | null>(null);
+  const shareDialogRef = useRef<HTMLDivElement>(null);
   const [sharePreviewComponents, setSharePreviewComponents] = useState<
     BaseComponent[]
   >([]);
@@ -60,6 +61,51 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
     () => validateComponentTree(sharePreviewComponents),
     [sharePreviewComponents]
   );
+
+  useEffect(() => {
+    if (!sharePreviewUrl || !shareDialogRef.current) return;
+    const dialog = shareDialogRef.current;
+    const previousFocus = document.activeElement as HTMLElement | null;
+    const focusable = () =>
+      Array.from(
+        dialog.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'
+        )
+      );
+    (focusable()[0] ?? dialog).focus();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setSharePreviewUrl(null);
+        setSharePreviewComponents([]);
+      } else if (event.key === 'Tab') {
+        const elements = focusable();
+        if (elements.length === 0) {
+          event.preventDefault();
+          dialog.focus();
+        } else if (
+          event.shiftKey &&
+          (document.activeElement === elements[0] ||
+            !dialog.contains(document.activeElement))
+        ) {
+          event.preventDefault();
+          elements[elements.length - 1].focus();
+        } else if (
+          !event.shiftKey &&
+          (document.activeElement === elements[elements.length - 1] ||
+            !dialog.contains(document.activeElement))
+        ) {
+          event.preventDefault();
+          elements[0].focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => {
+      document.removeEventListener('keydown', onKeyDown);
+      previousFocus?.focus();
+    };
+  }, [sharePreviewUrl]);
 
   const resolutions: { label: string; value?: Resolution }[] = [
     { label: formatMessage('infinite'), value: undefined },
@@ -324,8 +370,10 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
       {sharePreviewUrl && (
         <div
+          ref={shareDialogRef}
           role="dialog"
           aria-modal="true"
+          tabIndex={-1}
           aria-label={formatMessage('sharePreviewTitle')}
           style={{
             position: 'fixed',

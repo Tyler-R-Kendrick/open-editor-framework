@@ -23,7 +23,8 @@ aligned output.
 ## Metrics
 
 - **Primary:** correction rate per `component_added` (`undo_performed` +
-  repeat `component_moved` within 10 s).
+  repeat `component_moved` on the same component within 10 s, counted
+  independently without deduplication).
 - **Secondary:** mean sibling alignment error; drag duration.
 - **Guardrails:** `$rageclick`, drag abandonment.
 

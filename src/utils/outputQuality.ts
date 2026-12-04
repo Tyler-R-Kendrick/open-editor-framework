@@ -53,8 +53,28 @@ export function validateComponentTree(components: unknown): StructuralReport {
     };
   }
 
+  const flattened: unknown[] = [];
+  const pending = [...components];
+  const visited = new WeakSet<object>();
+  while (pending.length > 0) {
+    const raw = pending.shift();
+    if (raw && typeof raw === 'object') {
+      if (visited.has(raw)) {
+        issues.push({
+          code: 'duplicate_id',
+          message: 'Repeated component reference'
+        });
+        continue;
+      }
+      visited.add(raw);
+    }
+    flattened.push(raw);
+    const children = (raw as Partial<BaseComponent> | null)?.children;
+    if (Array.isArray(children)) pending.push(...children);
+  }
+
   const ids = new Set<string>();
-  for (const raw of components) {
+  for (const raw of flattened) {
     const component = raw as Partial<BaseComponent>;
     if (!component?.id || typeof component.id !== 'string') {
       issues.push({
@@ -90,7 +110,7 @@ export function validateComponentTree(components: unknown): StructuralReport {
     }
   }
 
-  for (const raw of components) {
+  for (const raw of flattened) {
     const component = raw as Partial<BaseComponent>;
     if (!component?.id || typeof component.id !== 'string') {
       continue;
@@ -111,7 +131,7 @@ export function validateComponentTree(components: unknown): StructuralReport {
   return {
     valid: issues.length === 0,
     issues,
-    componentCount: components.length
+    componentCount: flattened.length
   };
 }
 

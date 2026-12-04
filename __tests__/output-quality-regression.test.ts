@@ -26,7 +26,9 @@ describe('output quality regression suite', () => {
       );
       const report = validateComponentTree(components);
       expect(report.valid).toBe(true);
-      expect(decodeComponents(encodeComponents(components))).toEqual(components);
+      expect(decodeComponents(encodeComponents(components))).toEqual(
+        components
+      );
     }
   });
 

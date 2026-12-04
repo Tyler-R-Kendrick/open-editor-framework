@@ -50,13 +50,17 @@ describe('share output preview (E5)', () => {
       />
     );
     expect(screen.getByTestId('share-output-preview')).toBeInTheDocument();
-    expect(screen.getByRole('img', { name: /canvas output preview/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole('img', { name: /canvas output preview/i })
+    ).toBeInTheDocument();
   });
 
   it('shows preview dialog with structural validity when flag is enabled', async () => {
-    jest.spyOn(featureFlagHook, 'useFeatureFlag').mockImplementation((flag) =>
-      flag === ExperimentFlags.SHARE_PREVIEW ? 'test' : undefined
-    );
+    jest
+      .spyOn(featureFlagHook, 'useFeatureFlag')
+      .mockImplementation((flag) =>
+        flag === ExperimentFlags.SHARE_PREVIEW ? 'test' : undefined
+      );
 
     act(() => {
       store.dispatch(
@@ -82,5 +86,25 @@ describe('share output preview (E5)', () => {
     expect(screen.getByTestId('share-structural-validity')).toHaveTextContent(
       /structure looks valid/i
     );
+  });
+
+  it('keeps keyboard focus in the preview and restores it on Escape', async () => {
+    jest
+      .spyOn(featureFlagHook, 'useFeatureFlag')
+      .mockImplementation((flag) =>
+        flag === ExperimentFlags.SHARE_PREVIEW ? 'test' : undefined
+      );
+    renderToolbar();
+    const share = screen.getByRole('button', { name: /share/i });
+    await userEvent.click(share);
+    const dialog = screen.getByRole('dialog', { name: /preview share link/i });
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    const buttons = Array.from(dialog.querySelectorAll('button'));
+    buttons[buttons.length - 1].focus();
+    await userEvent.tab();
+    expect(dialog).toContainElement(document.activeElement as HTMLElement);
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(share).toHaveFocus();
   });
 });
