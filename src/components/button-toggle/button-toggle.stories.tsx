@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react';
 import { useState } from 'react';
 import { ButtonToggle } from './component';
-import { EditorTheme } from '../../types/editor-types';
 
 const meta: Meta<typeof ButtonToggle> = {
   title: 'Components/ButtonToggle',
@@ -10,7 +9,8 @@ const meta: Meta<typeof ButtonToggle> = {
     layout: 'centered',
     docs: {
       description: {
-        component: 'A reusable toggle button component with theme-aware styling and accessibility support.'
+        component:
+          'A reusable toggle button component with theme-aware styling and accessibility support.'
       }
     }
   },
@@ -41,9 +41,9 @@ type Story = StoryObj<typeof ButtonToggle>;
 
 // Interactive toggle story with state management
 export const Interactive: Story = {
-  render: (args) => {
+  render: function Render(args) {
     const [isActive, setIsActive] = useState(args.isActive);
-    
+
     return (
       <div style={{ width: '200px' }}>
         <ButtonToggle
@@ -66,12 +66,19 @@ export const Interactive: Story = {
 
 // Light theme variants
 export const LightTheme: Story = {
-  render: () => {
+  render: function Render() {
     const [toggle1, setToggle1] = useState(false);
     const [toggle2, setToggle2] = useState(true);
-    
+
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '200px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+          width: '200px'
+        }}
+      >
         <ButtonToggle
           theme="light"
           isActive={toggle1}
@@ -80,7 +87,7 @@ export const LightTheme: Story = {
         >
           {toggle1 ? '✓ Feature On' : '✗ Feature Off'}
         </ButtonToggle>
-        
+
         <ButtonToggle
           theme="light"
           isActive={toggle2}
@@ -96,16 +103,16 @@ export const LightTheme: Story = {
 
 // Dark theme variants
 export const DarkTheme: Story = {
-  render: () => {
+  render: function Render() {
     const [toggle1, setToggle1] = useState(false);
     const [toggle2, setToggle2] = useState(true);
-    
+
     return (
-      <div 
-        style={{ 
-          display: 'flex', 
-          flexDirection: 'column', 
-          gap: '16px', 
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
           width: '200px',
           padding: '24px',
           backgroundColor: '#1f2937',
@@ -120,7 +127,7 @@ export const DarkTheme: Story = {
         >
           {toggle1 ? '✓ Feature On' : '✗ Feature Off'}
         </ButtonToggle>
-        
+
         <ButtonToggle
           theme="dark"
           isActive={toggle2}
@@ -137,7 +144,14 @@ export const DarkTheme: Story = {
 // Disabled state
 export const Disabled: Story = {
   render: () => (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '200px' }}>
+    <div
+      style={{
+        display: 'flex',
+        flexDirection: 'column',
+        gap: '16px',
+        width: '200px'
+      }}
+    >
       <ButtonToggle
         theme="light"
         isActive={false}
@@ -147,7 +161,7 @@ export const Disabled: Story = {
       >
         ✗ Disabled (Off)
       </ButtonToggle>
-      
+
       <ButtonToggle
         theme="light"
         isActive={true}
@@ -163,13 +177,20 @@ export const Disabled: Story = {
 
 // Custom content examples
 export const CustomContent: Story = {
-  render: () => {
+  render: function Render() {
     const [notifications, setNotifications] = useState(true);
     const [autoSave, setAutoSave] = useState(false);
     const [darkMode, setDarkMode] = useState(false);
-    
+
     return (
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', width: '250px' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexDirection: 'column',
+          gap: '16px',
+          width: '250px'
+        }}
+      >
         <ButtonToggle
           theme="light"
           isActive={notifications}
@@ -180,7 +201,7 @@ export const CustomContent: Story = {
             🔔 Notifications {notifications ? 'On' : 'Off'}
           </span>
         </ButtonToggle>
-        
+
         <ButtonToggle
           theme="light"
           isActive={autoSave}
@@ -191,7 +212,7 @@ export const CustomContent: Story = {
             💾 Auto-save {autoSave ? 'Enabled' : 'Disabled'}
           </span>
         </ButtonToggle>
-        
+
         <ButtonToggle
           theme={darkMode ? 'dark' : 'light'}
           isActive={darkMode}
