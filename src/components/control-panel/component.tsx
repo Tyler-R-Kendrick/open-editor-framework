@@ -1,11 +1,36 @@
-import React, { useEffect, useMemo, useState } from 'react';
-import { updateComponent } from '../../store';
-import { useAppDispatch, useAppSelector } from '../../store/hooks';
-import { ComponentPropertyValue } from '../../types/component-base';
+import React, { useState, useMemo, useEffect, useRef } from 'react';
 import { EditorTheme } from '../../types/editor-types';
-import { defaultSections } from './config';
+import {
+  BaseComponent,
+  ComponentPropertyValue
+} from '../../types/component-base';
+import {
+  removeComponent,
+  setSelectedComponents,
+  useAppDispatch,
+  useAppSelector,
+  updateComponent
+} from '../../store';
+import type { RootState } from '../../store';
+import { useStore } from 'react-redux';
+import {
+  PropertyField,
+  ControlPanelConfig,
+  FieldRendererMap,
+  PropertySection
+} from './types';
 import { defaultFieldRenderers } from './field-renderers';
-import { ControlPanelConfig, FieldRendererMap, PropertyField, PropertySection } from './types';
+import { defaultSections } from './config';
+import {
+  AnalyticsEvents,
+  ExperimentFlags,
+  resolvePropertyEditMode,
+  track
+} from '../../analytics';
+import { useFeatureFlag } from '../../hooks/useFeatureFlag';
+import { validatePropertyValue } from '../../utils/propertyValidation';
+import { useMessageFormatter } from '@react-aria/i18n';
+import propertyValidationMessages from '../../i18n/propertyValidationMessages';
 
 interface ControlPanelProps {
   theme: EditorTheme;
@@ -29,36 +54,27 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
   config = {}
 }) => {
   const dispatch = useAppDispatch();
-  const selectedComponents = useAppSelector((state: any) => state.canvas.present.selectedComponents);
-  const components = useAppSelector((state: any) => state.canvas.present.components);
-
-  const selectedComponent = useMemo(() => {
-    if (selectedComponents.length === 1) {
-      return components.find((c: any) => c.id === selectedComponents[0]);
-    }
-    return null;
-  }, [selectedComponents, components]);
-
+  const reduxStore = useStore<RootState>();
+  const formatValidationMessage = useMessageFormatter(
+    propertyValidationMessages
+  );
+  const components = useAppSelector((state) => state.canvas.present.components);
+  const selectedComponents = useAppSelector(
+    (state) => state.canvas.present.selectedComponents
+  );
+  const propertyFlag = useFeatureFlag(ExperimentFlags.PROPERTY_LIVE_PREVIEW);
+  const editMode = resolvePropertyEditMode(propertyFlag);
+  const selectedComponentId =
+    selectedComponents.length === 1 ? selectedComponents[0] : null;
+  const [selectedComponentName, setSelectedComponentName] =
+    useState<string>('');
   const [properties, setProperties] = useState<PropertyField[]>([]);
+  const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const dirtyFields = useRef(new Set<string>());
 
-  // Update properties when selected component changes
   useEffect(() => {
-    if (selectedComponent) {
-      // Convert component properties to PropertyField format
-      const componentProperties: PropertyField[] = Object.entries(selectedComponent.properties).map(([key, value]) => ({
-        key,
-        label: key.charAt(0).toUpperCase() + key.slice(1).replace(/([A-Z])/g, ' $1').trim(),
-        type: typeof value === 'string' ? 'text' :
-          typeof value === 'number' ? 'number' :
-            typeof value === 'boolean' ? 'switch' : 'text',
-        value: value as ComponentPropertyValue,
-        required: false
-      }));
-      setProperties(componentProperties);
-    } else {
-      setProperties([]);
-    }
-  }, [selectedComponent]);
+    dirtyFields.current.clear();
+  }, [selectedComponentId]);
 
   // Merge provided config with defaults
   const fieldRenderers: FieldRendererMap = useMemo(() => {
@@ -68,21 +84,160 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
     };
   }, [config.fieldRenderers]);
 
-  const sections: PropertySection[] = useMemo(() =>
-    config.sections || defaultSections,
+  const baseSections = useMemo(
+    () => config.sections || defaultSections,
     [config.sections]
   );
 
-  const handlePropertyChange = (key: string, value: ComponentPropertyValue) => {
-    if (selectedComponent) {
-      dispatch(updateComponent({
-        ...selectedComponent,
-        properties: {
-          ...selectedComponent.properties,
-          [key]: value
-        }
-      }));
+  const sections: PropertySection[] = useMemo(() => {
+    const known = new Set(baseSections.flatMap((s) => s.fields));
+    const extras = properties.map((p) => p.key).filter((k) => !known.has(k));
+    return extras.length > 0
+      ? [...baseSections, { title: 'Other', fields: extras }]
+      : baseSections;
+  }, [baseSections, properties]);
+
+  const loadComponentProperties = (component: BaseComponent | undefined) => {
+    if (!component) {
+      setProperties([]);
+      setSelectedComponentName('');
+      return;
     }
+    setSelectedComponentName(component.name);
+    const fields: PropertyField[] = Object.entries(component.properties).map(
+      ([key, value]) => {
+        let type: string = 'text';
+        if (typeof value === 'number') type = 'number';
+        else if (typeof value === 'boolean') type = 'checkbox';
+        else if (key.toLowerCase().includes('color')) type = 'color';
+        return {
+          key,
+          label: key
+            .replace(/([A-Z])/g, ' $1')
+            .replace(/^./, (s) => s.toUpperCase()),
+          type,
+          value
+        };
+      }
+    );
+    setProperties(fields);
+  };
+
+  useEffect(() => {
+    const handleSelection = (event: InstanceType<typeof globalThis.Event>) => {
+      const detail: unknown = (
+        event as InstanceType<typeof globalThis.CustomEvent>
+      ).detail;
+      const ids =
+        detail && typeof detail === 'object' && 'selectedComponents' in detail
+          ? detail.selectedComponents
+          : undefined;
+      if (!Array.isArray(ids) || !ids.every((id) => typeof id === 'string'))
+        return;
+      const current = reduxStore.getState().canvas.present.selectedComponents;
+      if (
+        ids.length !== current.length ||
+        ids.some((id, index) => id !== current[index])
+      ) {
+        dispatch(setSelectedComponents(ids));
+      }
+    };
+    window.addEventListener('selection-change', handleSelection);
+    return () =>
+      window.removeEventListener('selection-change', handleSelection);
+  }, [dispatch, reduxStore]);
+
+  useEffect(() => {
+    if (selectedComponentId) {
+      loadComponentProperties(
+        components.find((c) => c.id === selectedComponentId)
+      );
+    } else {
+      loadComponentProperties(undefined);
+    }
+  }, [components, selectedComponentId]);
+
+  const commitProperty = (
+    key: string,
+    value: ComponentPropertyValue,
+    options: { validate: boolean; update: boolean; emit: boolean }
+  ) => {
+    if (!selectedComponentId) return;
+    const component = components.find((c) => c.id === selectedComponentId);
+    if (!component) return;
+
+    let nextValue = value;
+    if (options.validate) {
+      const result = validatePropertyValue(key, value, {
+        type: properties.find((p) => p.key === key)?.type as
+          | 'text'
+          | 'number'
+          | 'color'
+          | 'checkbox'
+          | 'select'
+          | 'range'
+          | undefined,
+        min: properties.find((p) => p.key === key)?.min,
+        max: properties.find((p) => p.key === key)?.max
+      });
+      if (!result.valid) {
+        setFieldErrors((prev) => ({
+          ...prev,
+          [key]: formatValidationMessage(result.error ?? 'invalid')
+        }));
+        return;
+      }
+      setFieldErrors((prev) => {
+        const next = { ...prev };
+        delete next[key];
+        return next;
+      });
+      nextValue = result.value as ComponentPropertyValue;
+    }
+
+    if (options.update) {
+      const updated = new BaseComponent({
+        ...component,
+        properties: { ...component.properties, [key]: nextValue }
+      });
+      dispatch(updateComponent(updated));
+    }
+    if (options.emit) {
+      track(AnalyticsEvents.COMPONENT_PROPERTY_CHANGED, {
+        component_id: selectedComponentId,
+        property_key: key,
+        panel: 'control-panel',
+        edit_mode: editMode
+      });
+    }
+  };
+
+  const handlePropertyChange = (key: string, value: ComponentPropertyValue) => {
+    dirtyFields.current.add(key);
+    setProperties((prev) =>
+      prev.map((prop) => (prop.key === key ? { ...prop, value } : prop))
+    );
+    if (editMode === 'blur') {
+      return;
+    }
+    commitProperty(key, value, {
+      validate: editMode === 'live-validated',
+      update: true,
+      emit: false
+    });
+  };
+
+  const handlePropertyCommit = (key: string, value: ComponentPropertyValue) => {
+    setProperties((prev) =>
+      prev.map((prop) => (prop.key === key ? { ...prop, value } : prop))
+    );
+    if (!dirtyFields.current.has(key)) return;
+    commitProperty(key, value, {
+      validate: editMode === 'live-validated',
+      update: editMode === 'blur',
+      emit: true
+    });
+    dirtyFields.current.delete(key);
   };
 
   const renderPropertyField = (property: PropertyField) => {
@@ -98,6 +253,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         property={property}
         theme={theme}
         onChange={handlePropertyChange}
+        onCommit={handlePropertyCommit}
+        error={fieldErrors[property.key]}
       />
     );
   };
@@ -130,15 +287,16 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         >
           Properties
         </h2>
-        {selectedComponent ? (
+        {selectedComponentId ? (
           <p
+            data-testid="selected-component-name"
             style={{
               margin: 0,
               fontSize: '14px',
               color: theme === 'dark' ? '#9ca3af' : '#6b7280'
             }}
           >
-            {selectedComponent.type.charAt(0).toUpperCase() + selectedComponent.type.slice(1)} Component
+            {selectedComponentName}
           </p>
         ) : (
           <p
@@ -154,7 +312,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       </div>
 
       {/* Properties form */}
-      {selectedComponent ? (
+      {selectedComponentId ? (
         <div
           style={{
             flex: 1,
@@ -162,36 +320,59 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             padding: '16px'
           }}
         >
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-            {properties.length > 0 ? (
-              properties.map(property => (
-                <div key={property.key}>
-                  <label
+          <div
+            style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
+          >
+            {sections.map((section) => {
+              const sectionFields = properties.filter((p) =>
+                section.fields.includes(p.key)
+              );
+
+              if (sectionFields.length === 0) {
+                return null;
+              }
+
+              return (
+                <section key={section.title}>
+                  <h3
                     style={{
-                      display: 'block',
-                      marginBottom: '6px',
+                      margin: '0 0 12px 0',
                       fontSize: '14px',
-                      fontWeight: '500',
-                      color: theme === 'dark' ? '#f8fafc' : '#1e293b'
+                      fontWeight: '600',
+                      color: theme === 'dark' ? '#d1d5db' : '#374151',
+                      textTransform: 'uppercase',
+                      letterSpacing: '0.5px'
                     }}
                   >
-                    {property.label}
-                  </label>
-                  {renderPropertyField(property)}
-                </div>
-              ))
-            ) : (
-              <p
-                style={{
-                  margin: 0,
-                  fontSize: '14px',
-                  color: theme === 'dark' ? '#9ca3af' : '#6b7280',
-                  textAlign: 'center'
-                }}
-              >
-                No editable properties
-              </p>
-            )}
+                    {section.title}
+                  </h3>
+                  <div
+                    style={{
+                      display: 'flex',
+                      flexDirection: 'column',
+                      gap: '16px'
+                    }}
+                  >
+                    {sectionFields.map((property) => (
+                      <div key={property.key}>
+                        <label
+                          style={{
+                            display: 'block',
+                            marginBottom: '6px',
+                            fontSize: '14px',
+                            fontWeight: '500',
+                            color: theme === 'dark' ? '#f8fafc' : '#1e293b'
+                          }}
+                        >
+                          {property.label}
+                        </label>
+                        {renderPropertyField(property)}
+                      </div>
+                    ))}
+                  </div>
+                </section>
+              );
+            })}
           </div>
         </div>
       ) : (
@@ -225,7 +406,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
       )}
 
       {/* Actions */}
-      {selectedComponent && (
+      {selectedComponentId && (
         <div
           style={{
             padding: '16px',
@@ -235,15 +416,7 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
         >
           <div style={{ display: 'flex', gap: '8px' }}>
             <button
-              onClick={() => {
-                // Reset properties to default values
-                if (selectedComponent) {
-                  dispatch(updateComponent({
-                    ...selectedComponent,
-                    properties: {}
-                  }));
-                }
-              }}
+              onClick={() => console.log('Reset properties')}
               style={{
                 flex: 1,
                 padding: '8px 16px',
@@ -256,7 +429,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
                 transition: 'all 0.2s ease'
               }}
               onMouseEnter={(e) => {
-                e.currentTarget.style.background = theme === 'dark' ? '#6b7280' : '#f3f4f6';
+                e.currentTarget.style.background =
+                  theme === 'dark' ? '#6b7280' : '#f3f4f6';
               }}
               onMouseLeave={(e) => {
                 e.currentTarget.style.background = 'transparent';
@@ -266,8 +440,8 @@ export const ControlPanel: React.FC<ControlPanelProps> = ({
             </button>
             <button
               onClick={() => {
-                // Delete selected component
-                console.log('Delete component:', selectedComponent.id);
+                if (selectedComponentId)
+                  dispatch(removeComponent(selectedComponentId));
               }}
               style={{
                 flex: 1,

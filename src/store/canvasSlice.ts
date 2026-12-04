@@ -1,5 +1,5 @@
 import { AnyAction } from 'redux';
-import undoable from 'redux-undo';
+import undoable, { excludeAction } from 'redux-undo';
 import type { BaseComponent } from '../types/component-base';
 
 export interface CanvasState {
@@ -67,14 +67,22 @@ const reducer = (
 ): CanvasState => {
   switch (action.type) {
     case 'canvas/set':
-      return { ...state, components: action.payload };
+      return {
+        ...state,
+        components: action.payload,
+        selectedComponents: state.selectedComponents.filter((id) =>
+          action.payload.some((component) => component.id === id)
+        )
+      };
     case 'canvas/add':
       return { ...state, components: [...state.components, action.payload] };
     case 'canvas/remove':
       return {
         ...state,
         components: state.components.filter((c) => c.id !== action.payload),
-        selectedComponents: state.selectedComponents.filter(id => id !== action.payload)
+        selectedComponents: state.selectedComponents.filter(
+          (id) => id !== action.payload
+        )
       };
     case 'canvas/update':
       return {
@@ -84,16 +92,27 @@ const reducer = (
         )
       };
     case 'canvas/setSelected':
-      return { ...state, selectedComponents: action.payload };
+      return {
+        ...state,
+        selectedComponents: [...new Set(action.payload)].filter((id) =>
+          state.components.some((component) => component.id === id)
+        )
+      };
     case 'canvas/addSelected':
       return {
         ...state,
-        selectedComponents: [...state.selectedComponents, action.payload]
+        selectedComponents:
+          state.selectedComponents.includes(action.payload) ||
+          !state.components.some((component) => component.id === action.payload)
+            ? state.selectedComponents
+            : [...state.selectedComponents, action.payload]
       };
     case 'canvas/removeSelected':
       return {
         ...state,
-        selectedComponents: state.selectedComponents.filter(id => id !== action.payload)
+        selectedComponents: state.selectedComponents.filter(
+          (id) => id !== action.payload
+        )
       };
     case 'canvas/clearSelection':
       return { ...state, selectedComponents: [] };
@@ -103,5 +122,13 @@ const reducer = (
 };
 
 export const canvasReducer = undoable<CanvasState, AnyAction>(
-  reducer as (state: CanvasState | undefined, action: AnyAction) => CanvasState
+  reducer as (state: CanvasState | undefined, action: AnyAction) => CanvasState,
+  {
+    filter: excludeAction([
+      'canvas/setSelected',
+      'canvas/addSelected',
+      'canvas/removeSelected',
+      'canvas/clearSelection'
+    ])
+  }
 );
