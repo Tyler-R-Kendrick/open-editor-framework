@@ -5,10 +5,7 @@ An HTML5 Canvas-based editor panel for rendering and manipulating components.
 ## Features
 
 - **Canvas Rendering**: High-performance component rendering using HTML5 Canvas
-- **Touch Support**: Full mobile and tablet interaction support including:
-  - Single touch: tap to select, pan to move
-  - Multi-touch: pinch to zoom
-  - Long press: context menu
+- **Touch Support**: Drag components with touch and pinch to zoom
 - **Keyboard Accessible**: Full keyboard navigation and shortcuts
 - **Component Manipulation**: Select, move, resize, delete components
 - **Zoom & Pan**: Smooth zooming and panning for detailed work
@@ -25,10 +22,10 @@ import { EditorCanvas } from './editor-canvas/component.js';
 
 ## Properties
 
-| Property     | Type          | Default      | Description                       |
-| ------------ | ------------- | ------------ | --------------------------------- |
-| `theme`      | `EditorTheme` | `'light'`    | Visual theme (light/dark)         |
-| `canvasSize` | `CanvasSize`  | `'infinite'` | Canvas dimensions or `'infinite'` |
+| Property     | Type          | Default     | Description                                                         |
+| ------------ | ------------- | ----------- | ------------------------------------------------------------------- |
+| `theme`      | `EditorTheme` | `'light'`   | Visual theme (light/dark)                                           |
+| `resolution` | `Resolution`  | `undefined` | Fixed canvas dimensions; omit for a canvas that fills its container |
 
 ## Events
 
@@ -51,11 +48,13 @@ import { EditorCanvas } from './editor-canvas/component.js';
 
 ## Touch Gestures
 
-- **Tap**: Select component
-- **Long Press**: Context menu
-- **Drag**: Move component (if selected) or pan canvas
+- **Drag**: Move a component using its transparent draggable handle
 - **Pinch**: Zoom canvas
-- **Two-finger pan**: Pan canvas
+
+Drag interactions use `@dnd-kit` pointer, touch, and keyboard sensors. A
+transparent, keyboard-focusable draggable handle is rendered for each
+component. The mobile touch end-to-end test exercises a touch gesture in
+Chromium and verifies that the component moves in both axes.
 
 ## Structure
 
@@ -81,9 +80,11 @@ The component maintains internal state for:
 
 - **Zoom Level**: 0.1x to 5x zoom
 - **Pan Position**: X/Y offset for canvas viewport
-- **Selected Components**: Array of selected component IDs
 - **Clipboard**: Copied components for paste operations
-- **History**: Undo/redo stack for operations
+
+Selected component IDs live in the shared Redux canvas state so the control
+panel can use the same selection. Selection-only changes do not add entries to
+the undo/redo history. The canvas continues to emit `selection-change` events.
 
 ## Rendering Pipeline
 

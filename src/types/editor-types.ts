@@ -15,6 +15,8 @@ export interface Size {
   height: number;
 }
 
+export type Resolution = Size;
+
 export interface Bounds extends Point, Size {}
 
 export interface EditorComponent {
@@ -76,10 +78,3 @@ export interface AccessibilityOptions {
   screenReader: boolean;
   keyboardNavigation: boolean;
 }
-
-export type CanvasSize =
-  | 'infinite'
-  | {
-      width: number;
-      height: number;
-    };

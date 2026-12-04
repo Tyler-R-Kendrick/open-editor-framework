@@ -12,11 +12,18 @@ export const toolbarMessages = {
     share: 'Share',
     dark: 'Dark',
     light: 'Light',
-    canvasSize: 'Canvas size',
-    infinite: 'Infinite',
-    mobile: 'Mobile',
-    tablet: 'Tablet',
-    desktop: 'Desktop'
+    resolution: 'Resolution',
+    infinite: 'Infinite Canvas',
+    mobileResolution: 'Mobile (360x640)',
+    tabletResolution: 'Tablet (768x1024)',
+    sharePreviewTitle: 'Preview share link',
+    sharePreviewBody: 'Review the canvas output before copying the link',
+    sharePreviewCancel: 'Cancel',
+    sharePreviewConfirm: 'Copy link',
+    sharePreviewCanvas: 'Canvas output preview',
+    sharePreviewEmpty: 'Empty canvas',
+    sharePreviewValidStructure: 'Structure looks valid',
+    sharePreviewInvalidStructure: 'Structure issues found: {count}'
   },
   'es-ES': {
     toolbar: 'Barra de herramientas',
@@ -31,11 +38,18 @@ export const toolbarMessages = {
     share: 'Compartir',
     dark: 'Oscuro',
     light: 'Claro',
-    canvasSize: 'Tamaño del lienzo',
-    infinite: 'Infinito',
-    mobile: 'Móvil',
-    tablet: 'Tableta',
-    desktop: 'Escritorio'
+    resolution: 'Resoluci\u00f3n',
+    infinite: 'Lienzo infinito',
+    mobileResolution: 'Móvil (360x640)',
+    tabletResolution: 'Tableta (768x1024)',
+    sharePreviewTitle: 'Vista previa del enlace',
+    sharePreviewBody: 'Revise el lienzo antes de copiar el enlace',
+    sharePreviewCancel: 'Cancelar',
+    sharePreviewConfirm: 'Copiar enlace',
+    sharePreviewCanvas: 'Vista previa del lienzo',
+    sharePreviewEmpty: 'Lienzo vac\u00edo',
+    sharePreviewValidStructure: 'La estructura parece v\u00e1lida',
+    sharePreviewInvalidStructure: 'Problemas de estructura: {count}'
   }
 };
 export default toolbarMessages;
