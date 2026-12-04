@@ -35,9 +35,13 @@ import {
 } from '../../analytics';
 import { useFeatureFlag } from '../../hooks/useFeatureFlag';
 import {
+  adjustZoom,
   clearSelection,
+  panBy,
+  resetViewport,
   setComponents,
   setSelectedComponents,
+  setZoom,
   updateComponent
 } from '../../store';
 import { useAppDispatch, useAppSelector } from '../../store/hooks';
@@ -140,7 +144,6 @@ interface DroppableCanvasProps {
   theme: EditorTheme;
   resolution?: Resolution;
   canvasState: CanvasState;
-  setCanvasState: React.Dispatch<React.SetStateAction<CanvasState>>;
   _components: BaseComponent[];
   handleMouseDown: (e: React.MouseEvent<HTMLCanvasElement>) => void;
   handleMouseMove: (e: React.MouseEvent<HTMLCanvasElement>) => void;
@@ -157,7 +160,6 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
   theme,
   resolution,
   canvasState,
-  setCanvasState,
   _components,
   handleMouseDown,
   handleMouseMove,
@@ -166,6 +168,7 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
   handleTouchMove,
   handleTouchEnd
 }) => {
+  const dispatch = useAppDispatch();
   const { setNodeRef } = useDroppable({
     id: 'canvas-drop-zone',
     data: {
@@ -202,9 +205,10 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
         onTouchStart={handleTouchStart}
         onTouchMove={handleTouchMove}
         onTouchEnd={handleTouchEnd}
+        onTouchCancel={handleTouchEnd}
         style={{
           display: 'block',
-          touchAction: 'pan-x pan-y pinch-zoom',
+          touchAction: 'none',
           userSelect: 'none'
         }}
         aria-label="Interactive design canvas"
@@ -229,12 +233,7 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
         data-testid="canvas-controls"
       >
         <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: Math.max(0.1, prev.zoom - 0.1)
-            }))
-          }
+          onClick={() => dispatch(adjustZoom(-0.1))}
           style={{
             padding: '8px 12px',
             border: 'none',
@@ -259,12 +258,7 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
           {Math.round(canvasState.zoom * 100)}%
         </span>
         <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: Math.min(5, prev.zoom + 0.1)
-            }))
-          }
+          onClick={() => dispatch(adjustZoom(0.1))}
           style={{
             padding: '8px 12px',
             border: 'none',
@@ -279,13 +273,7 @@ const DroppableCanvas: React.FC<DroppableCanvasProps> = ({
           <ZoomIn aria-hidden="true" size="S" />
         </button>
         <button
-          onClick={() =>
-            setCanvasState((prev) => ({
-              ...prev,
-              zoom: 1,
-              pan: { x: 0, y: 0 }
-            }))
-          }
+          onClick={() => dispatch(resetViewport())}
           style={{
             padding: '8px 12px',
             border: 'none',
@@ -323,12 +311,9 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
   const touchStartTimeRef = useRef(0);
   const longPressTimerRef = useRef<number | null>(null);
 
-  const [canvasState, setCanvasState] = useState({
-    zoom: 1,
-    pan: { x: 0, y: 0 }
-  });
-
   const dispatch = useAppDispatch();
+  const canvasState = useAppSelector((state) => state.viewport);
+  const panTouchRef = useRef<{ id: number; x: number; y: number } | null>(null);
   const components = useAppSelector((state) => state.canvas.present.components);
   const selectedComponents = useAppSelector(
     (state) => state.canvas.present.selectedComponents
@@ -824,6 +809,12 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
       touchStartTimeRef.current = Date.now();
 
       if (e.touches.length === 1) {
+        const touch = e.touches[0];
+        panTouchRef.current = {
+          id: touch.identifier,
+          x: touch.clientX,
+          y: touch.clientY
+        };
         const canvas = canvasRef.current;
         if (canvas) {
           const rect = canvas.getBoundingClientRect();
@@ -850,6 +841,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
 
       // Handle multi-touch gestures
       if (e.touches.length === 2) {
+        panTouchRef.current = null;
         const touch1 = e.touches[0];
         const touch2 = e.touches[1];
 
@@ -894,10 +886,26 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
           Math.min(5, lastTouch.startZoom! * scale)
         );
 
-        setCanvasState((prev) => ({ ...prev, zoom: newZoom }));
+        dispatch(setZoom(newZoom));
+      } else if (e.touches.length === 1 && panTouchRef.current) {
+        const touch = e.touches[0];
+        const previous = panTouchRef.current;
+        if (touch.identifier === previous.id) {
+          dispatch(
+            panBy({
+              x: touch.clientX - previous.x,
+              y: touch.clientY - previous.y
+            })
+          );
+          panTouchRef.current = {
+            id: touch.identifier,
+            x: touch.clientX,
+            y: touch.clientY
+          };
+        }
       }
     },
-    [lastTouch]
+    [dispatch, lastTouch]
   );
 
   const handleTouchEnd = useCallback(() => {
@@ -905,6 +913,7 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
       clearTimeout(longPressTimerRef.current);
     }
     setLastTouch(null);
+    panTouchRef.current = null;
   }, []);
 
   // Initialize canvas on mount
@@ -942,7 +951,6 @@ export const EditorCanvas: React.FC<EditorCanvasProps> = ({
         theme={theme}
         resolution={resolution}
         canvasState={canvasState}
-        setCanvasState={setCanvasState}
         _components={components}
         handleMouseDown={handleMouseDown}
         handleMouseMove={handleMouseMove}

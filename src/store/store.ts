@@ -1,9 +1,11 @@
 import { configureStore } from '@reduxjs/toolkit';
 import { canvasReducer } from './canvasSlice';
+import { viewportReducer } from './viewportSlice';
 
 export const store = configureStore({
   reducer: {
-    canvas: canvasReducer
+    canvas: canvasReducer,
+    viewport: viewportReducer
   }
 });
 

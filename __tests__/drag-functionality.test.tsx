@@ -42,8 +42,8 @@ describe('Drag Functionality Improvements', () => {
       // Should have canvas for rendering
       const canvas = screen.getByTestId('canvas');
       expect(canvas).toBeInTheDocument();
-      // Touch action should be set for mobile support
-      expect(canvas.style.touchAction).toBe('pan-x pan-y pinch-zoom');
+      // The editor handles canvas pan and pinch gestures itself.
+      expect(canvas.style.touchAction).toBe('none');
     });
 
     test('should handle component selection on canvas click', () => {
