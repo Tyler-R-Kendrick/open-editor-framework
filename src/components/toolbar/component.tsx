@@ -109,6 +109,14 @@ export const EditorToolbar: React.FC<EditorToolbarProps> = ({
 
   const resolutions: { label: string; value?: Resolution }[] = [
     { label: formatMessage('infinite'), value: undefined },
+    {
+      label: formatMessage('mobileResolution'),
+      value: { width: 360, height: 640 }
+    },
+    {
+      label: formatMessage('tabletResolution'),
+      value: { width: 768, height: 1024 }
+    },
     { label: '1024x768', value: { width: 1024, height: 768 } },
     { label: '1366x768', value: { width: 1366, height: 768 } },
     { label: '1920x1080', value: { width: 1920, height: 1080 } }

@@ -22,9 +22,10 @@ import { EditorCanvas } from './editor-canvas/component.js';
 
 ## Properties
 
-| Property | Type          | Default   | Description               |
-| -------- | ------------- | --------- | ------------------------- |
-| `theme`  | `EditorTheme` | `'light'` | Visual theme (light/dark) |
+| Property     | Type          | Default     | Description                                                         |
+| ------------ | ------------- | ----------- | ------------------------------------------------------------------- |
+| `theme`      | `EditorTheme` | `'light'`   | Visual theme (light/dark)                                           |
+| `resolution` | `Resolution`  | `undefined` | Fixed canvas dimensions; omit for a canvas that fills its container |
 
 ## Events
 
